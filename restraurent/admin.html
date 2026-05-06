@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Veloura — Admin Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Jost:wght@200;300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root{--black:#080808;--charcoal:#111;--card:#161616;--card-hover:#1a1a1a;--border:rgba(255,255,255,.07);--gold:#C9A84C;--gold-light:#E8C97A;--gold-dim:rgba(201,168,76,.15);--cream:#F5EDD8;--text:#c8bfb0;--text-dim:#7a7065;--white:#fff;--serif:'Cormorant Garamond',Georgia,serif;--sans:'Jost',sans-serif;--red:#dc5050;--green:#4caf50;--transition:cubic-bezier(.25,.46,.45,.94)}
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        html{font-size:16px}
+        body{background:var(--black);color:var(--text);font-family:var(--sans);font-weight:300;line-height:1.7;min-height:100vh}
+        
+        /* Auth Overlay */
+        #authOverlay{position:fixed;inset:0;background:var(--black);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity .6s,visibility .6s}
+        #authOverlay.hidden{opacity:0;visibility:hidden;pointer-events:none}
+        .auth-logo{font-family:var(--serif);font-size:2.5rem;font-weight:300;color:var(--gold);letter-spacing:.3em;margin-bottom:.5rem}
+        .auth-sub{font-size:.55rem;letter-spacing:.5em;text-transform:uppercase;color:var(--text-dim);margin-bottom:3rem}
+        .auth-box{display:flex;flex-direction:column;gap:1rem;width:320px}
+        .auth-box input{background:rgba(255,255,255,.03);border:1px solid var(--border);color:var(--white);padding:1rem 1.2rem;font-family:var(--sans);font-size:.9rem;font-weight:300;outline:none;transition:border-color .3s}
+        .auth-box input:focus{border-color:var(--gold)}
+        .auth-box button{padding:1rem;background:var(--gold);color:var(--black);font-family:var(--sans);font-size:.6rem;letter-spacing:.4em;text-transform:uppercase;font-weight:500;border:none;cursor:pointer;transition:background .3s}
+        .auth-box button:hover{background:var(--gold-light)}
+        .auth-error{color:var(--red);font-size:.8rem;text-align:center;min-height:1.2em}
+
+        /* Layout */
+        .dashboard{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+        
+        /* Sidebar */
+        .sidebar{background:var(--charcoal);border-right:1px solid var(--border);padding:2rem 0;display:flex;flex-direction:column}
+        .sidebar-logo{font-family:var(--serif);font-size:1.4rem;font-weight:300;color:var(--gold);letter-spacing:.2em;text-decoration:none;padding:0 1.5rem;margin-bottom:.3rem;display:block}
+        .sidebar-badge{font-size:.5rem;letter-spacing:.4em;text-transform:uppercase;color:var(--text-dim);padding:0 1.5rem;margin-bottom:2.5rem}
+        .sidebar-nav{display:flex;flex-direction:column;gap:2px;flex:1}
+        .sidebar-link{display:flex;align-items:center;gap:1rem;padding:.9rem 1.5rem;font-size:.75rem;letter-spacing:.1em;color:var(--text-dim);text-decoration:none;transition:all .3s;border-left:2px solid transparent}
+        .sidebar-link:hover,.sidebar-link.active{color:var(--gold);background:var(--gold-dim);border-left-color:var(--gold)}
+        .sidebar-link .icon{font-size:1rem;width:20px;text-align:center}
+        .sidebar-back{margin-top:auto;padding:.9rem 1.5rem;font-size:.7rem;color:var(--text-dim);text-decoration:none;transition:color .3s;display:flex;align-items:center;gap:.8rem}
+        .sidebar-back:hover{color:var(--gold)}
+
+        /* Main */
+        .main{padding:2.5rem 3rem;overflow-y:auto;max-height:100vh}
+        .main-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:2.5rem;flex-wrap:wrap;gap:1rem}
+        .main-title{font-family:var(--serif);font-size:2rem;font-weight:300;color:var(--white)}
+        .main-title em{font-style:italic;color:var(--gold)}
+        .header-date{font-size:.7rem;color:var(--text-dim);letter-spacing:.15em}
+
+        /* Stats */
+        .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:2.5rem}
+        .stat-card{background:var(--card);border:1px solid var(--border);padding:1.5rem;transition:border-color .3s,transform .3s}
+        .stat-card:hover{border-color:rgba(201,168,76,.3);transform:translateY(-2px)}
+        .stat-card .label{font-size:.5rem;letter-spacing:.4em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.6rem}
+        .stat-card .value{font-family:var(--serif);font-size:2.2rem;font-weight:300;color:var(--white)}
+        .stat-card .value.gold{color:var(--gold)}
+
+        /* Toolbar */
+        .toolbar{display:flex;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap;align-items:center}
+        .search-input{background:rgba(255,255,255,.03);border:1px solid var(--border);color:var(--white);padding:.7rem 1rem;font-family:var(--sans);font-size:.8rem;font-weight:300;outline:none;width:260px;transition:border-color .3s}
+        .search-input:focus{border-color:var(--gold)}
+        .filter-btn{padding:.65rem 1.3rem;font-size:.55rem;letter-spacing:.3em;text-transform:uppercase;cursor:pointer;color:var(--text-dim);background:transparent;border:1px solid var(--border);font-family:var(--sans);transition:all .3s}
+        .filter-btn.active,.filter-btn:hover{background:var(--gold-dim);color:var(--gold);border-color:rgba(201,168,76,.3)}
+        .refresh-btn{margin-left:auto;padding:.65rem 1.3rem;font-size:.55rem;letter-spacing:.3em;text-transform:uppercase;cursor:pointer;color:var(--black);background:var(--gold);border:none;font-family:var(--sans);font-weight:500;transition:background .3s}
+        .refresh-btn:hover{background:var(--gold-light)}
+
+        /* Table */
+        .table-wrap{background:var(--card);border:1px solid var(--border);overflow-x:auto}
+        table{width:100%;border-collapse:collapse;min-width:800px}
+        thead{background:rgba(201,168,76,.06)}
+        th{font-size:.5rem;letter-spacing:.35em;text-transform:uppercase;color:var(--gold);padding:1rem 1.2rem;text-align:left;font-weight:400;white-space:nowrap;border-bottom:1px solid var(--border)}
+        td{padding:.9rem 1.2rem;font-size:.82rem;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+        tr:hover td{background:rgba(255,255,255,.015)}
+        .guest-name{color:var(--white);font-weight:400}
+        .guest-email{font-size:.72rem;color:var(--text-dim)}
+        
+        /* Status badges */
+        .badge{display:inline-block;padding:.3rem .8rem;font-size:.5rem;letter-spacing:.3em;text-transform:uppercase;border:1px solid}
+        .badge-pending{color:#e8c97a;border-color:rgba(232,201,122,.3);background:rgba(232,201,122,.08)}
+        .badge-confirmed{color:#4caf50;border-color:rgba(76,175,80,.3);background:rgba(76,175,80,.08)}
+        .badge-cancelled{color:#dc5050;border-color:rgba(220,80,80,.3);background:rgba(220,80,80,.08)}
+
+        /* Action buttons */
+        .action-btns{display:flex;gap:.4rem}
+        .act-btn{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);background:transparent;color:var(--text-dim);cursor:pointer;font-size:.75rem;transition:all .3s}
+        .act-btn:hover{border-color:var(--gold);color:var(--gold);background:var(--gold-dim)}
+        .act-btn.danger:hover{border-color:var(--red);color:var(--red);background:rgba(220,80,80,.08)}
+
+        /* Empty state */
+        .empty-state{text-align:center;padding:4rem 2rem}
+        .empty-state .icon{font-size:2.5rem;color:var(--gold);opacity:.3;margin-bottom:1rem}
+        .empty-state p{font-size:.85rem;color:var(--text-dim)}
+
+        /* Modal */
+        .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:5000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(8px)}
+        .modal-overlay.show{display:flex}
+        .modal{background:var(--charcoal);border:1px solid var(--border);padding:2.5rem;max-width:520px;width:90%;max-height:80vh;overflow-y:auto}
+        .modal-title{font-family:var(--serif);font-size:1.5rem;font-weight:300;color:var(--white);margin-bottom:.3rem}
+        .modal-sub{font-size:.7rem;color:var(--text-dim);margin-bottom:2rem}
+        .modal-row{display:flex;justify-content:space-between;padding:.6rem 0;border-bottom:1px solid var(--border)}
+        .modal-row .key{font-size:.5rem;letter-spacing:.3em;text-transform:uppercase;color:var(--gold)}
+        .modal-row .val{font-size:.85rem;color:var(--text);text-align:right;max-width:60%}
+        .modal-actions{display:flex;gap:.8rem;margin-top:2rem;justify-content:flex-end}
+        .modal-btn{padding:.7rem 1.5rem;font-size:.55rem;letter-spacing:.3em;text-transform:uppercase;cursor:pointer;font-family:var(--sans);transition:all .3s}
+        .modal-btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+        .modal-btn-outline:hover{border-color:var(--gold);color:var(--gold)}
+        .modal-btn-gold{background:var(--gold);border:1px solid var(--gold);color:var(--black);font-weight:500}
+        .modal-btn-gold:hover{background:var(--gold-light)}
+
+        /* Toast */
+        .toast-container{position:fixed;top:1.5rem;right:1.5rem;z-index:10001;display:flex;flex-direction:column;gap:.6rem;pointer-events:none}
+        .toast{pointer-events:auto;min-width:300px;max-width:400px;padding:1rem 1.3rem;border:1px solid var(--border);backdrop-filter:blur(20px);display:flex;align-items:flex-start;gap:.8rem;opacity:0;transform:translateX(100%);transition:all .4s var(--transition)}
+        .toast.show{opacity:1;transform:translateX(0)}
+        .toast-success{background:rgba(22,22,22,.95);border-color:rgba(76,175,80,.4)}
+        .toast-error{background:rgba(22,22,22,.95);border-color:rgba(220,80,80,.4)}
+        .toast-icon{font-size:1.1rem;flex-shrink:0}
+        .toast-success .toast-icon{color:var(--green)}
+        .toast-error .toast-icon{color:var(--red)}
+        .toast-body{flex:1}
+        .toast-msg-title{font-family:var(--serif);font-size:.9rem;color:var(--white);margin-bottom:.2rem}
+        .toast-msg{font-size:.72rem;color:var(--text-dim)}
+
+        /* Loading */
+        .loading-spinner{display:flex;align-items:center;justify-content:center;padding:4rem}
+        .spinner{width:30px;height:30px;border:2px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite}
+        @keyframes spin{to{transform:rotate(360deg)}}
+
+        /* Responsive */
+        @media(max-width:900px){
+            .dashboard{grid-template-columns:1fr}
+            .sidebar{display:none}
+            .main{padding:1.5rem}
+            .stats-grid{grid-template-columns:repeat(2,1fr)}
+        }
+        @media(max-width:600px){
+            .stats-grid{grid-template-columns:1fr}
+            .toolbar{flex-direction:column}
+            .search-input{width:100%}
+            .refresh-btn{margin-left:0;width:100%}
+        }
+    </style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div id="authOverlay">
+    <div class="auth-logo">VELOURA</div>
+    <div class="auth-sub">Administration Panel</div>
+    <div class="auth-box">
+        <input type="password" id="authPass" placeholder="Enter admin password" autofocus onkeydown="if(event.key==='Enter')authenticate()">
+        <button onclick="authenticate()">Access Dashboard</button>
+        <div class="auth-error" id="authError"></div>
+    </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="dashboard" id="dashboard" style="display:none">
+    <aside class="sidebar">
+        <a href="#" class="sidebar-logo">VELOURA</a>
+        <div class="sidebar-badge">Admin Dashboard</div>
+        <nav class="sidebar-nav">
+            <a href="#" class="sidebar-link active"><span class="icon">◈</span> Reservations</a>
+            <a href="#" class="sidebar-link" onclick="loadData();return false"><span class="icon">↻</span> Refresh Data</a>
+        </nav>
+        <a href="index.html" class="sidebar-back"><span class="icon">←</span> Back to Website</a>
+    </aside>
+
+    <main class="main">
+        <div class="main-header">
+            <h1 class="main-title">Reservation <em>Manager</em></h1>
+            <div class="header-date" id="currentDate"></div>
+        </div>
+
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card"><div class="label">Total Bookings</div><div class="value gold" id="statTotal">—</div></div>
+            <div class="stat-card"><div class="label">Pending</div><div class="value" id="statPending">—</div></div>
+            <div class="stat-card"><div class="label">Confirmed</div><div class="value" id="statConfirmed">—</div></div>
+            <div class="stat-card"><div class="label">Today</div><div class="value gold" id="statToday">—</div></div>
+        </div>
+
+        <div class="toolbar">
+            <input type="text" class="search-input" id="searchInput" placeholder="Search by name or email..." oninput="debounceSearch()">
+            <button class="filter-btn active" data-filter="all" onclick="setFilter('all',this)">All</button>
+            <button class="filter-btn" data-filter="pending" onclick="setFilter('pending',this)">Pending</button>
+            <button class="filter-btn" data-filter="confirmed" onclick="setFilter('confirmed',this)">Confirmed</button>
+            <button class="filter-btn" data-filter="cancelled" onclick="setFilter('cancelled',this)">Cancelled</button>
+            <button class="refresh-btn" onclick="loadData()">↻ Refresh</button>
+        </div>
+
+        <div class="table-wrap">
+            <div id="tableLoading" class="loading-spinner"><div class="spinner"></div></div>
+            <table id="resTable" style="display:none">
+                <thead>
+                    <tr>
+                        <th>ID</th><th>Guest</th><th>Date</th><th>Service</th><th>Guests</th><th>Experience</th><th>Status</th><th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="resBody"></tbody>
+            </table>
+            <div id="emptyState" class="empty-state" style="display:none">
+                <div class="icon">◈</div>
+                <p>No reservations found.</p>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay" id="detailModal">
+    <div class="modal">
+        <div class="modal-title" id="modalTitle"></div>
+        <div class="modal-sub" id="modalSub"></div>
+        <div id="modalBody"></div>
+        <div class="modal-actions">
+            <button class="modal-btn modal-btn-outline" onclick="closeModal()">Close</button>
+            <button class="modal-btn modal-btn-gold" id="modalConfirmBtn" style="display:none"></button>
+        </div>
+    </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+const ADMIN_PASSWORD = 'veloura2025';
+const API = 'api/admin_reservations.php';
+let currentFilter = 'all';
+let searchTimeout = null;
+let allReservations = [];
+
+// ── AUTH ──
+function authenticate() {
+    const pass = document.getElementById('authPass').value;
+    if (pass === ADMIN_PASSWORD) {
+        document.getElementById('authOverlay').classList.add('hidden');
+        document.getElementById('dashboard').style.display = 'grid';
+        loadData();
+    } else {
+        document.getElementById('authError').textContent = 'Invalid password. Please try again.';
+    }
+}
+
+// ── DATE ──
+document.getElementById('currentDate').textContent = new Date().toLocaleDateString('en-US', {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+// ── LOAD DATA ──
+async function loadData() {
+    const loading = document.getElementById('tableLoading');
+    const table = document.getElementById('resTable');
+    const empty = document.getElementById('emptyState');
+    loading.style.display = 'flex';
+    table.style.display = 'none';
+    empty.style.display = 'none';
+
+    let url = API + '?';
+    if (currentFilter !== 'all') url += 'status=' + currentFilter + '&';
+    const search = document.getElementById('searchInput').value.trim();
+    if (search) url += 'search=' + encodeURIComponent(search);
+
+    try {
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json.success) {
+            allReservations = json.data;
+            renderTable(json.data);
+            updateStats(json.summary);
+        } else {
+            showToast('error', 'Error', json.message);
+        }
+    } catch (e) {
+        showToast('error', 'Connection Error', 'Could not reach the server.');
+    } finally {
+        loading.style.display = 'none';
+    }
+}
+
+function renderTable(data) {
+    const table = document.getElementById('resTable');
+    const empty = document.getElementById('emptyState');
+    const body = document.getElementById('resBody');
+
+    if (!data.length) {
+        table.style.display = 'none';
+        empty.style.display = 'block';
+        return;
+    }
+
+    table.style.display = 'table';
+    empty.style.display = 'none';
+    body.innerHTML = data.map(r => `
+        <tr>
+            <td>#${r.id}</td>
+            <td><div class="guest-name">${esc(r.first_name)} ${esc(r.last_name)}</div><div class="guest-email">${esc(r.email)}</div></td>
+            <td>${formatDate(r.reservation_date)}</td>
+            <td>${esc(r.service)}</td>
+            <td>${esc(r.guests)}</td>
+            <td style="max-width:140px">${esc(r.experience)}</td>
+            <td><span class="badge badge-${r.status}">${r.status}</span></td>
+            <td><div class="action-btns">
+                <button class="act-btn" title="View Details" onclick='viewDetail(${JSON.stringify(r).replace(/'/g,"&#39;")})'>◈</button>
+                ${r.status==='pending'?`<button class="act-btn" title="Confirm" onclick="updateStatus(${r.id},'confirmed')">✓</button>`:''}
+                ${r.status!=='cancelled'?`<button class="act-btn" title="Cancel" onclick="updateStatus(${r.id},'cancelled')">✕</button>`:''}
+                <button class="act-btn danger" title="Delete" onclick="deleteRes(${r.id})">🗑</button>
+            </div></td>
+        </tr>
+    `).join('');
+}
+
+function updateStats(s) {
+    if (!s) return;
+    document.getElementById('statTotal').textContent = s.total || 0;
+    document.getElementById('statPending').textContent = s.pending || 0;
+    document.getElementById('statConfirmed').textContent = s.confirmed || 0;
+    document.getElementById('statToday').textContent = s.today || 0;
+}
+
+// ── FILTERS ──
+function setFilter(filter, btn) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    loadData();
+}
+
+function debounceSearch() {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => loadData(), 400);
+}
+
+// ── ACTIONS ──
+async function updateStatus(id, status) {
+    if (!confirm(`Mark reservation #${id} as ${status}?`)) return;
+    try {
+        const res = await fetch(API, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,status})});
+        const json = await res.json();
+        if (json.success) {
+            showToast('success','Updated',`Reservation #${id} marked as ${status}.`);
+            loadData();
+        } else {
+            showToast('error','Error',json.message);
+        }
+    } catch(e) {showToast('error','Error','Network error.');}
+}
+
+async function deleteRes(id) {
+    if (!confirm(`Permanently delete reservation #${id}? This cannot be undone.`)) return;
+    try {
+        const res = await fetch(API, {method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+        const json = await res.json();
+        if (json.success) {
+            showToast('success','Deleted',`Reservation #${id} removed.`);
+            loadData();
+        } else {
+            showToast('error','Error',json.message);
+        }
+    } catch(e) {showToast('error','Error','Network error.');}
+}
+
+// ── DETAIL MODAL ──
+function viewDetail(r) {
+    document.getElementById('modalTitle').textContent = r.first_name + ' ' + r.last_name;
+    document.getElementById('modalSub').textContent = 'Reservation #' + r.id + ' · ' + r.status.toUpperCase();
+    document.getElementById('modalBody').innerHTML = [
+        ['Email', r.email],
+        ['Phone', r.phone || '—'],
+        ['Date', formatDate(r.reservation_date)],
+        ['Service', r.service],
+        ['Guests', r.guests],
+        ['Experience', r.experience],
+        ['Special Requests', r.special_requests || '—'],
+        ['Booked On', new Date(r.created_at).toLocaleString()],
+        ['Status', `<span class="badge badge-${r.status}">${r.status}</span>`]
+    ].map(([k,v]) => `<div class="modal-row"><span class="key">${k}</span><span class="val">${v}</span></div>`).join('');
+
+    const btn = document.getElementById('modalConfirmBtn');
+    if (r.status === 'pending') {
+        btn.style.display = 'inline-block';
+        btn.textContent = 'Confirm Reservation';
+        btn.onclick = () => {updateStatus(r.id,'confirmed');closeModal();};
+    } else {
+        btn.style.display = 'none';
+    }
+    document.getElementById('detailModal').classList.add('show');
+}
+
+function closeModal() {document.getElementById('detailModal').classList.remove('show');}
+document.getElementById('detailModal').addEventListener('click', e => {if(e.target===e.currentTarget)closeModal();});
+
+// ── TOAST ──
+function showToast(type, title, msg) {
+    const c = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    t.className = 'toast toast-' + type;
+    t.innerHTML = `<div class="toast-icon">${type==='success'?'✓':'✕'}</div><div class="toast-body"><div class="toast-msg-title">${title}</div><div class="toast-msg">${msg}</div></div>`;
+    c.appendChild(t);
+    requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('show')));
+    setTimeout(() => {t.classList.remove('show');setTimeout(() => t.remove(), 400);}, 4000);
+}
+
+// ── UTILS ──
+function esc(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML;}
+function formatDate(d){if(!d)return '—';return new Date(d+'T00:00:00').toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'});}
+</script>
+</body>
+</html>
